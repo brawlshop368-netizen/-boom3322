@@ -79,7 +79,6 @@
   .play-btn:active { transform: translateY(0); }
   .play-btn.connecting { background: linear-gradient(135deg, #444, #666); box-shadow: 0 0 20px rgba(255,255,255,0.2); }
 
-  /* НОВОЕ: оффлайн-кнопка */
   .play-btn.offline { margin-top: 10px; background: linear-gradient(135deg, #2a5a3a, #3a8a5a); box-shadow: 0 6px 24px rgba(60, 190, 120, 0.35); }
   .play-btn.offline:hover { filter: brightness(1.14); box-shadow: 0 10px 32px rgba(60, 190, 120, 0.55); }
   .play-btn.offline::before { content: '⚡ '; }
@@ -226,7 +225,6 @@
       </div>
 
       <button id="playBtn" class="play-btn">ИГРАТЬ</button>
-      <!-- НОВОЕ: оффлайн-кнопка -->
       <button id="playOfflineBtn" class="play-btn offline">ИГРАТЬ ОФФЛАЙН</button>
       <div id="netStatus" class="net-status">Подключение к сети…</div>
 
@@ -285,7 +283,6 @@
   const activePlayers = new Map();
   const PLAYER_TTL = 6000;
 
-  // НОВОЕ: флаг оффлайн-режима
   let offlineMode = false;
 
   let role = 'alone';
@@ -658,7 +655,7 @@
 
     ROADS_RAW.forEach(r => { for (let i = 0; i < r.pts.length - 1; i++) addRoadSegment({ x: r.pts[i][0]*SCALE, z: r.pts[i][1]*SCALE }, { x: r.pts[i+1][0]*SCALE, z: r.pts[i+1][1]*SCALE }, r.w*SCALE); });
     BUILDINGS_RAW.forEach(bRaw => { const b = { x: (bRaw.sx + bRaw.sw/2) * SCALE, z: (bRaw.sy + bRaw.sd/2) * SCALE, w: bRaw.sw * SCALE, d: bRaw.sd * SCALE, h: bRaw.h, type: bRaw.type, highlight: bRaw.highlight }; buildings.push(b); addBuilding(b); });
-    LAMPS.forEach(lRaw => { const l = { x: lRaw.x*SCALE, z: lRaw.z*SCALE, color: lRaw.color }; lamps.push(l); addLamp(l); });
+    LAMPS.forEach(lRaw => { const l = { x: lRaw.x*SCALE, z: lRaw.y ? lRaw.y*SCALE : lRaw.z*SCALE, color: lRaw.color }; lamps.push(l); addLamp(l); });
     for (let i = 0; i < 40; i++) addTree((800 + Math.random()*195)*SCALE, (535 + Math.random()*145)*SCALE);
     [[390,250],[460,240],[540,260],[600,290],[660,345],[730,290],[320,450],[345,455],[460,450],[580,540],[650,545],[240,170],[170,200],[90,260],[280,610],[720,490],[780,540],[840,520]].forEach(([tx, ty]) => addTree(tx*SCALE, ty*SCALE));
 
@@ -721,8 +718,7 @@
     buildingColliders.push({ minX: x - w/2 - 0.2, maxX: x + w/2 + 0.2, minZ: z - d/2 - 0.2, maxZ: z + d/2 + 0.2 });
     if (highlight) {
       const light = new THREE.PointLight(0xff3333, 1.8, 20, 2); light.position.set(x, h + 3, z); scene.add(light);
-      const marker = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff3333 }));
-      marker.position.set(x, h + 1, z); scene.add(marker);
+      const marker = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff3333 })); marker.position.set(x, h + 1, z); scene.add(marker);
     }
   }
   function addLamp(l) {
@@ -939,7 +935,6 @@
     monsters.push(m);
   }
 
-  // ФИКС: теперь для существующих монстров обновляется и mesh.position/rotation
   function syncMonsters(stateMonsters) {
     for (let i = monsters.length - 1; i >= 0; i--) {
       if (!stateMonsters.find(sm => sm.id === monsters[i].id)) {
@@ -949,7 +944,7 @@
     for (const sm of stateMonsters) {
       let existing = monsters.find(m => m.id === sm.id);
       if (existing) {
-        existing.x = sm.x; existing.z = sm.z; existing.hp = sm.hp; existing.maxHp = sm.maxHp; existing.angle = sm.a;
+        existing.x = sm.x; existing.z = sm.z; existing.hp = sm.hp; existing.maxHp = sm.hp; existing.angle = sm.a;
         if (existing.mesh) {
           existing.mesh.position.x = sm.x;
           existing.mesh.position.z = sm.z;
@@ -1166,7 +1161,7 @@
     muzzleFlash.intensity = 4;
     setTimeout(() => { muzzleFlash.intensity = 0; }, 55);
     screenShake = Math.min(0.6, screenShake + 0.12);
-    weaponRecoil = Math.min(1, weaponRecoil + 0.55); // НОВОЕ
+    weaponRecoil = Math.min(1, weaponRecoil + 0.55);
     playSound(w.sound || 'pistol');
     player.pitch += 0.008 + Math.random() * 0.006;
     if (player.pitch > 1.4) player.pitch = 1.4;
@@ -1272,7 +1267,6 @@
     if (!isMobile) setTimeout(() => { try { canvas.requestPointerLock(); } catch(e) {} }, 100);
   }
 
-  // ФИКС: maxLife = стартовая life (раньше было захардкожено 0.5)
   function spawnParticles(x, y, z, color, count) {
     for (let i = 0; i < count; i++) {
       const geom = new THREE.SphereGeometry(0.08 + Math.random()*0.05, 4, 4);
@@ -1284,7 +1278,7 @@
   }
 
   // =========================================================================
-  // ВОССТАНОВЛЕННЫЕ ФУНКЦИИ
+  // ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
   // =========================================================================
   let msgTimer = null;
   function showMessage(text, ms) {
@@ -1295,7 +1289,7 @@
     msgTimer = setTimeout(() => el.classList.remove('show'), ms || 2000);
   }
 
-  // ---- WebAudio: синтез звуков ----
+  // ---- WebAudio ----
   let audioCtx = null;
   function ensureAudio() {
     if (!audioCtx) {
@@ -1382,7 +1376,6 @@
   }
 
   function animateWorld(now, dt) {
-    // Пикапы: вращение + лёгкое парение
     for (const p of pickups) {
       const m = p.userData && p.userData.mesh;
       if (m) {
@@ -1390,12 +1383,10 @@
         m.position.y = 0.9 + Math.sin(now * 0.002 + p.position.x) * 0.1;
       }
     }
-    // Мерцание фонарей
     for (const l of lamps) {
       if (l.light) l.light.intensity = 1.0 + Math.sin(now * 0.003 + l.x) * 0.15;
       if (l.halo) l.halo.material.opacity = 0.5 + Math.sin(now * 0.002 + l.z) * 0.1;
     }
-    // Удалённый игрок
     if (remoteState.mesh) {
       const rm = remoteState.mesh;
       rm.position.set(remoteState.x, 0, remoteState.z);
@@ -1409,7 +1400,6 @@
     }
   }
 
-  // ---- ФИКС pickups: полностью восстановлено ----
   function checkPickups() {
     if (player.dead) return;
     for (let i = pickups.length - 1; i >= 0; i--) {
@@ -1455,7 +1445,6 @@
     }
   }
 
-  // ---- Меню ----
   function buildSkinGrid() {
     const grid = document.getElementById('skinGrid');
     grid.innerHTML = '';
@@ -1533,342 +1522,381 @@
     player.clips = { pistol: 12, shotgun: 0, rifle: 0, heavy: 0 };
     player.ammoReserve = { pistol: Infinity, shotgun: 0, rifle: 0, heavy: 0 };
     player.medkits = 2;
+
     player.reloading = false;
+    player.lastShot = 0;
+    player.lastDamageTime = 0;
+    player.dashTimer = 0; player.dashCd = 0;
+    player.invulnTimer = 1.0;
+    player.hurtFlash = 0;
+
+    monsters.forEach(m => scene.remove(m.mesh));
+    monsters.length = 0;
+    projectiles.forEach(p => { scene.remove(p.mesh); if (p.halo) scene.remove(p.halo); });
+    projectiles.length = 0;
+    particles.forEach(p => scene.remove(p.mesh));
+    particles.length = 0;
+
     Object.entries(weaponModels).forEach(([k, m]) => m.visible = (k === 'pistol'));
-    // Сброс монстров/снарядов/частиц
-    monsters.forEach(m => scene.remove(m.mesh)); monsters.length = 0;
-    projectiles.forEach(p => scene.remove(p.mesh)); projectiles.length = 0;
-    particles.forEach(p => scene.remove(p.mesh)); particles.length = 0;
-    nextMonsterId = 1;
+
     spawnInitialPickups();
+
     updateHUD();
     updateNetInfo();
-    showMessage('Удачи, выживший…', 2500);
+    showMessage(offlineMode ? 'Одиночный режим' : 'В игре', 2000);
+
+    setTimeout(() => { if (gameRunning) spawnMonster(); }, 800);
+
     if (!isMobile) setTimeout(() => { try { canvas.requestPointerLock(); } catch(e) {} }, 100);
-  }
-
-  // ---- НОВОЕ: оффлайн-режим ----
-  function enterOfflineMode() {
-    if (gameRunning) return;
-    offlineMode = true;
-    // Полностью гасим сеть
-    if (mqttClient) { try { mqttClient.end(true); } catch(e) {} }
-    mqttClient = null;
-    mqttConnected = false;
-    // Сбрасываем возможного удалённого игрока
-    role = 'alone';
-    remoteId = null;
-    if (remoteState.mesh) { scene.remove(remoteState.mesh); remoteState.mesh = null; }
-    // UI
-    setNetStatus('Оффлайн-режим — сеть отключена', 'ok');
-    // Стартуем
-    startGame();
-    updateNetInfo();
+    publishPresence();
   }
 
   // =========================================================================
-  // ИГРОВОЙ ЦИКЛ
+  // ГЛАВНЫЙ ЦИКЛ И НЕДОСТАЮЩИЕ ФУНКЦИИ (ДОПИСАНО)
   // =========================================================================
-  let lastTime = performance.now();
-  let spawnTimer = 0, bossSpawned = false;
-  let weaponBob = 0, weaponRecoil = 0;
+  let lastFrame = 0;
+  let weaponBob = 0;
+  let weaponRecoil = 0;
+  let bossSpawned = false;
+  let spawnTimer = 0;
 
-  function update(dt, now) {
-    // Таймеры смерти
-    if (gameRunning && player.dead) {
-      player.respawnTimer -= dt;
-      const numEl = document.getElementById('respawnNum');
-      const ringEl = document.getElementById('respawnRing');
-      const circ = 2 * Math.PI * 52;
-      numEl.textContent = Math.max(0, Math.ceil(player.respawnTimer));
-      ringEl.style.strokeDasharray = circ;
-      ringEl.style.strokeDashoffset = circ * (1 - Math.max(0, player.respawnTimer) / DEATH_COUNTDOWN);
-      if (player.respawnTimer <= 0) respawnPlayer();
+  function finishReload() {
+    const w = WEAPONS[player.currentWeapon];
+    const cur = player.clips[player.currentWeapon];
+    const need = w.clipMax - cur;
+    if (player.currentWeapon === 'pistol') {
+      player.clips.pistol = w.clipMax;
+    } else {
+      const avail = player.ammoReserve[player.currentWeapon];
+      const take = Math.min(need, avail);
+      player.clips[player.currentWeapon] = cur + take;
+      player.ammoReserve[player.currentWeapon] -= take;
     }
-
-    if (gameRunning) {
-      if (!player.dead) gameTime += dt;
-      if (player.invulnTimer > 0) player.invulnTimer -= dt;
-      if (player.respawnFlash > 0) {
-        player.respawnFlash -= dt * 1.8;
-        document.getElementById('whiteFlash').style.opacity = Math.max(0, player.respawnFlash * 0.6);
-      }
-
-      if (role !== 'client') {
-        spawnTimer -= dt;
-        const maxMon = Math.min(24, 6 + Math.floor(gameTime / 18));
-        if (spawnTimer <= 0 && monsters.length < maxMon) {
-          spawnMonster();
-          spawnTimer = Math.max(1.1, 2.5 - gameTime * 0.012);
-        }
-        if (!bossSpawned && gameTime > 55) {
-          bossSpawned = true; spawnMonster('nightmare');
-          showMessage('ВНИМАНИЕ: КОШМАР СЕВЕРА ПРОБУДИЛСЯ!', 4000);
-        }
-      }
-
-      if (!player.dead && (mouseDown || shootTouch)) shoot();
-      if (!player.dead) updatePlayerMovement(dt);
-      if (role !== 'client') updateMonsters(dt);
-      updateProjectiles(dt);
-      updateParticles(dt);
-
-      if (player.reloading && now >= player.reloadEnd) {
-        player.reloading = false;
-        const w = WEAPONS[player.currentWeapon];
-        if (player.currentWeapon === 'pistol') player.clips.pistol = w.clipMax;
-        else {
-          const need = w.clipMax - player.clips[player.currentWeapon];
-          const take = Math.min(need, player.ammoReserve[player.currentWeapon]);
-          player.clips[player.currentWeapon] += take;
-          player.ammoReserve[player.currentWeapon] -= take;
-        }
-        playSound('pickup'); updateHUD();
-      }
-
-      checkPickups();
-    }
-
-    updateCamera(now);
-    animateWorld(now, dt);
-    if (window._moon) { window._moon.position.set(player.x + 60, 100, player.z + 40); window._moon.target.position.set(player.x, 0, player.z); }
-    if (player.hurtFlash > 0) player.hurtFlash -= dt;
-    if (screenShake > 0.01) screenShake *= 0.9;
-    if (player.dashTimer <= 0 && player.stamina < player.maxStamina) player.stamina = Math.min(player.maxStamina, player.stamina + 18 * dt);
-    if (player.dashCd > 0) player.dashCd -= dt;
-
-    // Сетевой heartbeat (в оффлайне не шлём)
-    if (!offlineMode) {
-      presenceTimer -= dt;
-      if (presenceTimer <= 0) { presenceTimer = 1.5; publishPresence(); prunePlayers(); refreshPlayerList(); }
-      netSyncTimer -= dt;
-      if (netSyncTimer <= 0 && gameRunning && remoteId) {
-        netSyncTimer = 0.05;
-        if (role === 'host') {
-          publish({
-            t: 'gs', from: myId, to: remoteId,
-            p: { x: player.x, z: player.z, yaw: player.yaw, alive: !player.dead, weapon: player.currentWeapon, skin: player.skin },
-            monsters: monsters.map(m => ({ id: m.id, x: m.x, z: m.z, hp: m.hp, type: m.type, a: m.angle })),
-            kills, gameTime
-          });
-        } else if (role === 'client') {
-          publish({ t: 'cs', from: myId, to: remoteId, x: player.x, z: player.z, yaw: player.yaw, alive: !player.dead, weapon: player.currentWeapon });
-        }
-      }
-    }
-
-    if (Math.floor(now / 400) !== Math.floor((now - dt * 1000) / 400)) updateHUD();
+    player.reloading = false;
+    playSound('pickup');
+    updateHUD();
   }
 
-  function updatePlayerMovement(dt) {
-    const fwd = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0) - joyVecY;
-    const str = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0) + joyVecX;
-    const sprint = keys['ShiftLeft'] || keys['ShiftRight'];
-    const speed = (sprint && player.stamina > 1 ? 6.5 : 4.5);
-    if (sprint && (Math.abs(fwd) > 0.1 || Math.abs(str) > 0.1)) player.stamina = Math.max(0, player.stamina - 12 * dt);
+  function updatePlayer(dt) {
+    let fwd = 0, str = 0;
+    if (keys['KeyW'] || keys['ArrowUp']) fwd += 1;
+    if (keys['KeyS'] || keys['ArrowDown']) fwd -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) str += 1;
+    if (keys['KeyA'] || keys['ArrowLeft']) str -= 1;
+    if (joyTouchId !== null) { fwd -= joyVecY; str += joyVecX; }
+    const mLen = Math.hypot(fwd, str);
+    if (mLen > 1) { fwd /= mLen; str /= mLen; }
+
+    const running = (keys['ShiftLeft'] || keys['ShiftRight']) && player.stamina > 5;
+    const speed = running ? 6.5 : 4.0;
+
     if (player.dashTimer > 0) {
       player.dashTimer -= dt;
-      const nx = player.x + player.dashVx * dt, nz = player.z + player.dashVz * dt;
-      if (canMoveTo(nx, player.z, 0.5)) player.x = nx;
-      if (canMoveTo(player.x, nz, 0.5)) player.z = nz;
-      return;
-    }
-    if (Math.abs(fwd) > 0.01 || Math.abs(str) > 0.01) {
-      const len = Math.hypot(fwd, str), nf = fwd / len, ns = str / len;
+      const nx = player.x + player.dashVx * dt;
+      const nz = player.z + player.dashVz * dt;
+      if (canMoveTo(nx, player.z, 0.4)) player.x = nx;
+      if (canMoveTo(player.x, nz, 0.4)) player.z = nz;
+    } else if (mLen > 0.01) {
       const cos = Math.cos(player.yaw), sin = Math.sin(player.yaw);
-      const wdx = (-sin * nf + cos * ns), wdz = (-cos * nf - sin * ns);
-      const nx = player.x + wdx * speed * dt, nz = player.z + wdz * speed * dt;
-      if (canMoveTo(nx, player.z, 0.5)) player.x = nx;
-      if (canMoveTo(player.x, nz, 0.5)) player.z = nz;
-      weaponBob += dt * 10;
-    } else weaponBob += dt * 2;
-    weaponRecoil *= 0.82;
+      const vx = (str * cos + (-fwd) * sin) * speed;
+      const vz = (-str * sin + (-fwd) * cos) * speed;
+      const nx = player.x + vx * dt;
+      const nz = player.z + vz * dt;
+      if (canMoveTo(nx, player.z, 0.4)) player.x = nx;
+      if (canMoveTo(player.x, nz, 0.4)) player.z = nz;
+    }
+
+    if (running && mLen > 0.1) {
+      player.stamina = Math.max(0, player.stamina - 15 * dt);
+    } else {
+      player.stamina = Math.min(player.maxStamina, player.stamina + 12 * dt);
+    }
+    if (player.dashCd > 0) player.dashCd -= dt;
+    if (player.invulnTimer > 0) player.invulnTimer -= dt;
+    if (player.hurtFlash > 0) player.hurtFlash -= dt;
+
+    if (player.reloading && performance.now() >= player.reloadEnd) finishReload();
+
+    if ((mouseDown || shootTouch) && !player.reloading) shoot();
+
+    if (mLen > 0.1) weaponBob += dt * (running ? 13 : 9);
+    weaponRecoil = Math.max(0, weaponRecoil - dt * 4);
+  }
+
+  function spawnProjectile(x, y, z, vx, vz, dmg, color) {
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 6, 6),
+      new THREE.MeshBasicMaterial({ color })
+    );
+    mesh.position.set(x, y, z);
+    scene.add(mesh);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      color, transparent: true, opacity: 0.7,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    }));
+    halo.scale.set(0.8, 0.8, 1); halo.position.set(x, y, z);
+    halo.raycast = () => {}; scene.add(halo);
+    projectiles.push({ mesh, halo, x, y, z, vx, vz, dmg, life: 3 });
   }
 
   function updateMonsters(dt) {
-    const targets = [{ x: player.x, z: player.z, isLocal: true, alive: !player.dead }];
-    if (role === 'host' && remoteState.mesh) {
-      targets.push({ x: remoteState.x, z: remoteState.z, isLocal: false, alive: remoteState.alive });
-    }
+    if (role === 'client') return;
+
     for (let i = monsters.length - 1; i >= 0; i--) {
       const m = monsters[i];
-      let target = null, minD = Infinity;
-      for (const t of targets) {
-        if (!t.alive) continue;
-        const d = Math.hypot(t.x - m.x, t.z - m.z);
-        if (d < minD) { minD = d; target = t; }
-      }
-      if (!target) { target = targets[0]; minD = Math.hypot(target.x - m.x, target.z - m.z); }
-      const dx = target.x - m.x, dz = target.z - m.z, dist = minD;
+      const cfg = m.cfg;
+      const dx = player.x - m.x, dz = player.z - m.z;
+      const dist = Math.hypot(dx, dz) || 0.001;
+      const parts = m.mesh.userData.parts;
+
       m.angle = Math.atan2(dx, dz);
       m.mesh.rotation.y = m.angle;
+
       if (m.hitFlash > 0) {
         m.hitFlash -= dt;
-        if (m.hitFlash <= 0 && m.mesh.userData.parts) {
-          m.mesh.userData.parts.bodyMat.emissiveIntensity = 0.18;
-          m.mesh.userData.parts.darkMat.emissiveIntensity = 0.10;
+        if (parts) {
+          parts.bodyMat.emissiveIntensity = 0.18 + m.hitFlash * 8;
+          parts.darkMat.emissiveIntensity = 0.10 + m.hitFlash * 8;
         }
       }
-      const speed = m.cfg.speed * (1 + Math.min(0.3, gameTime / 200));
-      let moving = false;
-      if (dist > 1.8) {
-        let vx = dx / dist * speed, vz = dz / dist * speed;
-        if (m.cfg.ranged && dist < 14 && dist > 8) { vx *= 0.15; vz *= 0.15; }
-        for (let j = 0; j < monsters.length; j++) {
-          if (i === j) continue;
-          const o = monsters[j]; const odx = m.x - o.x, odz = m.z - o.z, od = Math.hypot(odx, odz);
-          if (od > 0 && od < m.cfg.r + o.cfg.r + 0.3) { vx += odx / od * 1.5; vz += odz / od * 1.5; }
-        }
-        const nx = m.x + vx * dt, nz = m.z + vz * dt;
-        if (canMoveTo(nx, m.z, m.cfg.r * 0.8)) m.x = nx;
-        if (canMoveTo(m.x, nz, m.cfg.r * 0.8)) m.z = nz;
-        moving = true;
-      }
-      m.mesh.position.set(m.x, Math.sin(performance.now() * 0.004 + m.wobble) * 0.025, m.z);
-      const parts = m.mesh.userData.parts;
-      if (parts) {
-        if (moving) m.walkPhase += dt * (4.5 + m.cfg.speed * 1.4);
-        const sw = Math.sin(m.walkPhase), amp = moving ? 1 : 0.12;
-        parts.legL.rotation.x = sw * 0.55 * amp;
-        parts.legR.rotation.x = -sw * 0.55 * amp;
-        const baseArm = -1.15 - m.attackAnim * 0.75;
-        parts.armL.rotation.x = baseArm + sw * 0.16 * amp;
-        parts.armR.rotation.x = baseArm - sw * 0.16 * amp;
-        parts.head.position.y = 1.88 + Math.sin(performance.now() * 0.006 + m.wobble) * 0.02;
-        if (m.attackAnim > 0) m.attackAnim = Math.max(0, m.attackAnim - dt * 3.5);
-      }
-      if (!m.cfg.ranged && dist < m.cfg.r + 1.25 && m.attackCd <= 0) {
-        m.attackCd = 0.85; m.attackAnim = 1;
-        if (target.isLocal) damagePlayer(m.cfg.damage);
-      }
-      if (m.attackCd > 0) m.attackCd -= dt;
-      if (m.cfg.ranged) {
-        m.shootCd -= dt;
-        if (m.shootCd <= 0 && dist < 32) {
-          m.shootCd = m.cfg.boss ? 1.3 : 2.1;
-          fireMonsterProjectile(m, target);
-        }
-      }
-    }
-  }
 
-  function fireMonsterProjectile(m, target) {
-    const count = m.cfg.boss ? 3 : 1;
-    for (let i = 0; i < count; i++) {
-      const spread = (i - (count - 1)/2) * 0.12;
-      const dx = target.x - m.x, dz = target.z - m.z;
-      const ang = Math.atan2(dx, dz) + spread;
-      const geom = new THREE.SphereGeometry(m.cfg.boss ? 0.25 : 0.18, 8, 8);
-      const mat = new THREE.MeshBasicMaterial({ color: m.cfg.eye });
-      const mesh = new THREE.Mesh(geom, mat); mesh.position.set(m.x, 1.55 * m.scale, m.z); scene.add(mesh);
-      projectiles.push({ mesh, mat, target, vx: Math.sin(ang) * (m.cfg.boss ? 12 : 10), vz: Math.cos(ang) * (m.cfg.boss ? 12 : 10), damage: m.cfg.damage * 0.7, life: 3 });
+      if (dist > cfg.r + 0.9) {
+        const nx = m.x + (dx / dist) * cfg.speed * dt;
+        const nz = m.z + (dz / dist) * cfg.speed * dt;
+        if (canMoveTo(nx, m.z, cfg.r)) m.x = nx;
+        if (canMoveTo(m.x, nz, cfg.r)) m.z = nz;
+        m.walkPhase += dt * cfg.speed * 3;
+      }
+      m.mesh.position.set(m.x, 0, m.z);
+
+      if (parts) {
+        const sw = Math.sin(m.walkPhase) * 0.5;
+        parts.legL.rotation.x = sw;
+        parts.legR.rotation.x = -sw;
+        parts.armL.rotation.x = -sw * 0.6;
+        parts.armR.rotation.x = sw * 0.6;
+      }
+
+      if (m.attackCd > 0) m.attackCd -= dt;
+      if (dist < cfg.r + 1.0 && m.attackCd <= 0 && !player.dead) {
+        damagePlayer(cfg.damage);
+        m.attackCd = 1.0;
+        m.attackAnim = 0.3;
+      }
+      if (m.attackAnim > 0) {
+        m.attackAnim -= dt;
+        if (parts) {
+          const k = Math.sin((0.3 - m.attackAnim) / 0.3 * Math.PI) * -1.5;
+          parts.armL.rotation.x = k;
+          parts.armR.rotation.x = k;
+        }
+      }
+
+      if (cfg.ranged) {
+        m.shootCd -= dt;
+        if (dist < 22 && dist > 3 && m.shootCd <= 0) {
+          m.shootCd = 2.2;
+          const nx = dx / dist, nz = dz / dist;
+          spawnProjectile(m.x, 1.6, m.z, nx * 12, nz * 12, cfg.damage, cfg.color);
+        }
+      }
     }
   }
 
   function updateProjectiles(dt) {
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const p = projectiles[i];
-      p.mesh.position.x += p.vx * dt; p.mesh.position.z += p.vz * dt; p.life -= dt;
-      let remove = false;
-      if (!canMoveTo(p.mesh.position.x, p.mesh.position.z, 0.25)) remove = true;
-      if (p.target && p.target.isLocal && !player.dead && player.invulnTimer <= 0) {
-        const dx = p.mesh.position.x - player.x, dz = p.mesh.position.z - player.z;
-        if (Math.hypot(dx, dz) < 0.7) { damagePlayer(p.damage); remove = true; }
+      p.x += p.vx * dt; p.z += p.vz * dt; p.life -= dt;
+      p.mesh.position.set(p.x, p.y, p.z);
+      if (p.halo) p.halo.position.set(p.x, p.y, p.z);
+
+      let remove = p.life <= 0;
+      if (!remove && !canMoveTo(p.x, p.z, 0.1)) remove = true;
+      if (!remove && Math.hypot(p.x - player.x, p.z - player.z) < 0.7 && !player.dead) {
+        damagePlayer(p.dmg); remove = true;
       }
-      if (p.life <= 0 || remove) { scene.remove(p.mesh); projectiles.splice(i, 1); }
+      if (remove) {
+        spawnParticles(p.x, p.y, p.z, 0x88ff55, 5);
+        scene.remove(p.mesh); if (p.halo) scene.remove(p.halo);
+        projectiles.splice(i, 1);
+      }
     }
   }
 
   function updateParticles(dt) {
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
-      p.mesh.position.x += p.vx * dt; p.mesh.position.y += p.vy * dt; p.mesh.position.z += p.vz * dt;
-      p.vy -= 12 * dt; p.life -= dt; p.mat.opacity = Math.max(0, p.life / p.maxLife);
-      if (p.life <= 0) { scene.remove(p.mesh); particles.splice(i, 1); }
+      p.life -= dt;
+      if (p.life <= 0) { scene.remove(p.mesh); particles.splice(i, 1); continue; }
+      p.mesh.position.x += p.vx * dt;
+      p.mesh.position.y += p.vy * dt;
+      p.mesh.position.z += p.vz * dt;
+      p.vy -= 9.8 * dt;
+      const k = p.life / p.maxLife;
+      p.mat.opacity = k;
+      p.mesh.scale.setScalar(0.5 + k * 0.5);
     }
   }
 
-  // =========================================================================
-  // ОБРАБОТЧИКИ UI
-  // =========================================================================
-  document.getElementById('playBtn').addEventListener('click', () => {
-    if (gameRunning) return;
-    if (!mqttConnected) {
-      setNetStatus('Сеть недоступна — запускаю оффлайн', 'err');
-      enterOfflineMode();
-      return;
+  function updateSpawner(dt) {
+    if (role === 'client') return;
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnTimer = Math.max(1.0, 3.0 - gameTime * 0.02);
+      const maxCount = Math.min(26, 6 + Math.floor(gameTime / 20));
+      if (monsters.length < maxCount) spawnMonster();
     }
-    startGame();
-  });
-
-  // НОВОЕ: оффлайн-кнопка
-  document.getElementById('playOfflineBtn').addEventListener('click', () => {
-    if (gameRunning) return;
-    enterOfflineMode();
-  });
-
-  document.getElementById('respawnBtn').addEventListener('click', () => {
-    if (player.dead) respawnPlayer();
-  });
-
-  document.getElementById('leaveBtn').addEventListener('click', () => {
-    document.getElementById('deathMenu').classList.remove('show');
-    gameRunning = false;
-    player.dead = false;
-    document.getElementById('startOverlay').style.display = 'flex';
-    if (document.pointerLockElement) document.exitPointerLock();
-    monsters.forEach(m => scene.remove(m.mesh)); monsters.length = 0;
-    projectiles.forEach(p => scene.remove(p.mesh)); projectiles.length = 0;
-    particles.forEach(p => scene.remove(p.mesh)); particles.length = 0;
-    if (remoteId) publish({ t: 'leave', from: myId, to: remoteId });
-    disconnectRemote();
-    updateNetInfo();
-  });
-
-  document.getElementById('fsBtn').addEventListener('click', () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {});
-    } else {
-      document.exitFullscreen().catch(() => {});
+    if (!bossSpawned && gameTime > 60) {
+      bossSpawned = true;
+      spawnMonster('nightmare');
+      showMessage('⚠ КОШМАР СЕВЕРА ПРОБУДИЛСЯ!', 4000);
+      playSound('hurt');
     }
-  });
+  }
 
-  window.addEventListener('resize', () => {
-    if (!renderer || !camera) return;
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-  });
+  function sendGameState() {
+    if (!mqttConnected || role !== 'host' || !remoteId) return;
+    publish({
+      t: 'gs', from: myId, to: remoteId,
+      p: { x: player.x, z: player.z, yaw: player.yaw, alive: !player.dead,
+           weapon: player.currentWeapon, skin: player.skin },
+      kills, gameTime,
+      monsters: monsters.map(m => ({ id: m.id, type: m.type, x: m.x, z: m.z, hp: m.hp, a: m.angle }))
+    });
+  }
 
-  // =========================================================================
-  // АНИМАЦИОННЫЙ ЦИКЛ
-  // =========================================================================
+  function sendClientState() {
+    if (!mqttConnected || role !== 'client' || !remoteId) return;
+    publish({
+      t: 'cs', from: myId, to: remoteId,
+      x: player.x, z: player.z, yaw: player.yaw,
+      alive: !player.dead, weapon: player.currentWeapon
+    });
+  }
+
   function animate(now) {
     requestAnimationFrame(animate);
-    const dt = Math.min(0.05, (now - lastTime) / 1000);
-    lastTime = now;
-    update(dt, now);
-    if (renderer && scene && camera) renderer.render(scene, camera);
+    if (!renderer || !scene || !camera) return;
+
+    const dt = Math.min(0.05, (now - lastFrame) / 1000 || 0.016);
+    lastFrame = now;
+
+    if (gameRunning) {
+      if (!player.dead) {
+        if (role !== 'client') gameTime += dt;
+        updatePlayer(dt);
+        updateMonsters(dt);
+        updateProjectiles(dt);
+        updateParticles(dt);
+        checkPickups();
+        updateSpawner(dt);
+      } else {
+        if (player.respawnTimer > 0) {
+          player.respawnTimer -= dt;
+          const numEl = document.getElementById('respawnNum');
+          const ring = document.getElementById('respawnRing');
+          if (numEl) numEl.textContent = Math.max(0, Math.ceil(player.respawnTimer));
+          if (ring) {
+            const c = 2 * Math.PI * 52;
+            const ratio = Math.max(0, player.respawnTimer / DEATH_COUNTDOWN);
+            ring.style.strokeDasharray = c;
+            ring.style.strokeDashoffset = c * (1 - ratio);
+          }
+          if (player.respawnTimer <= 0) respawnPlayer();
+        }
+        updateMonsters(dt * 0.3);
+        updateProjectiles(dt);
+        updateParticles(dt);
+      }
+
+      if (!offlineMode && mqttConnected && remoteId) {
+        netSyncTimer += dt;
+        if (netSyncTimer > 0.1) {
+          netSyncTimer = 0;
+          if (role === 'host') sendGameState();
+          else if (role === 'client') sendClientState();
+        }
+      }
+    }
+
+    updateCamera(now);
+    animateWorld(now, dt);
+
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 2.5);
+
+    if (player.hurtFlash > 0 && !player.dead) {
+      const wf = document.getElementById('whiteFlash');
+      if (wf) {
+        wf.style.background = '#800000';
+        wf.style.opacity = Math.min(0.35, player.hurtFlash * 0.9);
+      }
+    } else if (!player.dead) {
+      const wf = document.getElementById('whiteFlash');
+      if (wf && wf.style.background === 'rgb(128, 0, 0)') {
+        wf.style.opacity = '0';
+        wf.style.background = '#fff';
+      }
+    }
+
+    renderer.render(scene, camera);
   }
 
   // =========================================================================
-  // ИНИЦИАЛИЗАЦИЯ
+  // ЗАПУСК
   // =========================================================================
-  buildSkinGrid();
-  initScene();
-  applySkin(selectedSkinId);
-  initMqtt();
-  requestAnimationFrame(animate);
+  function boot() {
+    buildSkinGrid();
+    initScene();
+    updateHUD();
+    updateNetInfo();
+    refreshPlayerList();
 
-  // НОВОЕ: через 6 секунд без сети — подсказка про оффлайн-кнопку
-  setTimeout(() => {
-    if (!mqttConnected && !gameRunning) {
-      setNetStatus('Сеть недоступна. Нажмите «ИГРАТЬ ОФФЛАЙН»', 'err');
-      const b = document.getElementById('playOfflineBtn');
-      if (b) b.style.boxShadow = '0 0 0 2px #58ff8a, 0 6px 24px rgba(60,190,120,0.5)';
-    }
-  }, 6000);
+    const ring = document.getElementById('respawnRing');
+    if (ring) ring.style.strokeDasharray = 2 * Math.PI * 52;
 
+    initMqtt();
+
+    setInterval(() => {
+      prunePlayers();
+      refreshPlayerList();
+      if (!offlineMode && mqttConnected && gameRunning) publishPresence();
+    }, 2000);
+
+    // ---- ИГРАТЬ (онлайн попытка в фоне, но старт мгновенный) ----
+    document.getElementById('playBtn').addEventListener('click', () => {
+      offlineMode = false;
+      startGame();
+    });
+
+    // ---- ИГРАТЬ ОФФЛАЙН (без сети вообще) ----
+    document.getElementById('playOfflineBtn').addEventListener('click', () => {
+      offlineMode = true;
+      if (mqttClient) { try { mqttClient.end(true); } catch(e) {} mqttClient = null; }
+      mqttConnected = false;
+      setNetStatus('Оффлайн-режим (интернет не нужен)', 'ok');
+      startGame();
+    });
+
+    document.getElementById('respawnBtn').addEventListener('click', respawnPlayer);
+
+    document.getElementById('leaveBtn').addEventListener('click', () => {
+      gameRunning = false;
+      player.dead = false;
+      document.getElementById('deathMenu').classList.remove('show');
+      document.getElementById('startOverlay').style.display = 'flex';
+      if (document.pointerLockElement) document.exitPointerLock();
+      publishPresence();
+    });
+
+    document.getElementById('fsBtn').addEventListener('click', () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{});
+      else document.exitFullscreen().catch(()=>{});
+    });
+
+    requestAnimationFrame(animate);
+  }
+
+  boot();
 })();
 </script>
 </body>
